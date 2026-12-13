@@ -30,6 +30,9 @@ export function RecipeBookModal({onClose,lang,pid,onAddToDay,onSaveQuickFood,ini
   const [showAdd,setShowAdd]=useState(false);
   const [editRecipe,setEditRecipe]=useState(initialEdit||null);
   const [pendingFav,setPendingFav]=useState(null);
+  const [exportMode,setExportMode]=useState(false);
+  const [selectedIds,setSelectedIds]=useState(new Set());
+  const [copyFlash,setCopyFlash]=useState(false);
 
   const save=r=>{setRecipes(r);saveRecipes(r,activePid);};
   const remove=id=>save(recipes.filter(r=>r.id!==id));
@@ -58,6 +61,16 @@ export function RecipeBookModal({onClose,lang,pid,onAddToDay,onSaveQuickFood,ini
   const share=recipe=>{const msg=formatRecipeShare(recipe,isHe);window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`,'_blank');};
   const email=recipe=>{const msg=formatRecipeShare(recipe,isHe);window.open(`mailto:?subject=${encodeURIComponent(recipe.name)}&body=${encodeURIComponent(msg)}`,'_blank');};
 
+  const toggleExportMode=()=>{setExportMode(v=>!v);setSelectedIds(new Set());};
+  const toggleSelect=id=>setSelectedIds(prev=>{const s=new Set(prev);s.has(id)?s.delete(id):s.add(id);return s;});
+  const selectAll=()=>setSelectedIds(new Set(filtered.map(r=>r.id)));
+  const exportSelected=()=>{
+    const sel=recipes.filter(r=>selectedIds.has(r.id));
+    const payload=JSON.stringify({type:"recipe_book_export",recipes:sel},null,2);
+    const msg=`${payload}\n\n---\nהדבקתי ${sel.length} מתכון${sel.length>1?'ות':''} מאפליקציית התזונה שלי. אנא צור/עדכן ארטיפקט ספר מתכונים.`;
+    navigator.clipboard.writeText(msg).then(()=>{setCopyFlash(true);setTimeout(()=>setCopyFlash(false),2500);});
+  };
+
   const handleAddToDay=(recipe,qty=1,unit="מנות")=>{
     const isByServing=unit==="מנות"||unit==="יח׳";
     const factor=isByServing?qty:qty/100;
@@ -83,24 +96,44 @@ export function RecipeBookModal({onClose,lang,pid,onAddToDay,onSaveQuickFood,ini
       <div className="modal-sheet slide" style={{maxHeight:"90vh",overflowY:"auto"}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
           <div style={{fontSize:15,fontWeight:700}}>📖 {isHe?"ספר מתכונים":"My Recipes"}</div>
-          <button onClick={onClose} style={{background:"none",border:"none",fontSize:22,cursor:"pointer",color:C.muted}}>×</button>
+          <div style={{display:"flex",gap:6,alignItems:"center"}}>
+            {recipes.length>0&&<button onClick={toggleExportMode} title={isHe?"ייצוא לארטיפקט":"Export to artifact"} style={{background:exportMode?"#3b82f6":"rgba(59,130,246,.1)",border:`1px solid ${exportMode?"#3b82f6":"rgba(59,130,246,.3)"}`,borderRadius:7,padding:"4px 9px",fontSize:11,fontWeight:600,color:exportMode?"#fff":"#3b82f6",cursor:"pointer",fontFamily:"inherit"}}>
+              {exportMode?(isHe?"ביטול":"Cancel"):"📤 Claude"}
+            </button>}
+            <button onClick={onClose} style={{background:"none",border:"none",fontSize:22,cursor:"pointer",color:C.muted}}>×</button>
+          </div>
         </div>
+        {exportMode&&<div style={{background:"rgba(59,130,246,.07)",border:"1px solid rgba(59,130,246,.2)",borderRadius:10,padding:"10px 12px",marginBottom:12,fontSize:12,color:"#1e40af",lineHeight:1.5}}>
+          {isHe?"בחר מתכונים ולחץ 📋 העתק — לאחר מכן הדבק בצ׳אט עם Claude.":"Select recipes and tap 📋 Copy — then paste in Claude chat."}
+          <button onClick={selectAll} style={{marginRight:8,background:"none",border:"none",color:"#3b82f6",cursor:"pointer",fontSize:12,fontWeight:700,textDecoration:"underline",fontFamily:"inherit"}}>{isHe?"בחר הכל":"Select all"}</button>
+        </div>}
         <input value={search} onChange={e=>setSearch(e.target.value)} placeholder={isHe?"חפש מתכון...":"Search recipes..."} className="inp" style={{marginBottom:10}}/>
-        <button onClick={()=>setShowAdd(true)} style={{width:"100%",background:"transparent",border:`1px dashed ${C.border}`,borderRadius:10,padding:10,fontSize:12,color:C.accent,cursor:"pointer",marginBottom:12,fontWeight:700}}>
+        {!exportMode&&<button onClick={()=>setShowAdd(true)} style={{width:"100%",background:"transparent",border:`1px dashed ${C.border}`,borderRadius:10,padding:10,fontSize:12,color:C.accent,cursor:"pointer",marginBottom:12,fontWeight:700}}>
           + {isHe?"הוסף מתכון":"Add Recipe"}
-        </button>
+        </button>}
         {filtered.length===0
           ?<div style={{textAlign:"center",color:C.muted,padding:30,fontSize:13}}>{isHe?"אין עדיין מתכונים":"No recipes yet"}</div>
           :filtered.map(recipe=>(
-            <RecipeCard key={recipe.id} recipe={recipe} isHe={isHe}
-              open={openId===recipe.id} onToggle={()=>setOpenId(openId===recipe.id?null:recipe.id)}
-              onEdit={()=>setEditRecipe(recipe)} onDelete={()=>remove(recipe.id)}
-              onShare={()=>share(recipe)} onEmail={()=>email(recipe)}
-              onAddToDay={(qty,unit)=>handleAddToDay(recipe,qty,unit)}
-              onSaveToDb={()=>saveAsQuickFood(recipe)}
-              onSaveQuickFood={()=>saveToQuickFoods(recipe)}/>
+            <div key={recipe.id} style={{display:"flex",alignItems:"flex-start",gap:8}}>
+              {exportMode&&<input type="checkbox" checked={selectedIds.has(recipe.id)} onChange={()=>toggleSelect(recipe.id)}
+                style={{marginTop:14,width:18,height:18,cursor:"pointer",flexShrink:0,accentColor:"#3b82f6"}}/>}
+              <div style={{flex:1}}>
+                <RecipeCard recipe={recipe} isHe={isHe}
+                  open={!exportMode&&openId===recipe.id} onToggle={()=>!exportMode&&setOpenId(openId===recipe.id?null:recipe.id)}
+                  onEdit={()=>setEditRecipe(recipe)} onDelete={()=>remove(recipe.id)}
+                  onShare={()=>share(recipe)} onEmail={()=>email(recipe)}
+                  onAddToDay={(qty,unit)=>handleAddToDay(recipe,qty,unit)}
+                  onSaveToDb={()=>saveAsQuickFood(recipe)}
+                  onSaveQuickFood={()=>saveToQuickFoods(recipe)}/>
+              </div>
+            </div>
           ))
         }
+        {exportMode&&selectedIds.size>0&&<div style={{position:"sticky",bottom:0,background:"#fff",paddingTop:10,borderTop:`1px solid ${C.border}`,marginTop:8}}>
+          <button onClick={exportSelected} style={{width:"100%",background:copyFlash?"#16a34a":"#3b82f6",border:"none",borderRadius:10,padding:"12px",fontSize:14,fontWeight:700,color:"#fff",cursor:"pointer",transition:"background .3s",fontFamily:"inherit"}}>
+            {copyFlash?(isHe?"✓ הועתק! כעת הדבק ב-Claude":"✓ Copied! Paste in Claude"):`📋 ${isHe?`העתק ${selectedIds.size} מתכון${selectedIds.size>1?"ות":""}`:`Copy ${selectedIds.size} recipe${selectedIds.size>1?"s":""}`}`}
+          </button>
+        </div>}
       </div>
       {pendingFav&&<SaveFavNameSheet defaultName={pendingFav.label} onConfirm={name=>{onSaveQuickFood?.({...pendingFav,label:name});setPendingFav(null);}} onClose={()=>setPendingFav(null)}/>}
     </div>
