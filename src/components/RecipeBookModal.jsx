@@ -69,7 +69,7 @@ export function RecipeBookModal({onClose,lang,pid,onAddToDay,onSaveQuickFood,ini
   const doImport=()=>{
     try{
       let cleaned=importText.trim().replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u00AD]/g,'');
-      if(cleaned.startsWith('RB1:'))cleaned=decodeURIComponent(escape(atob(cleaned.slice(4))));
+      if(cleaned.toLowerCase().startsWith('rb1:'))cleaned=decodeURIComponent(escape(atob(cleaned.slice(4))));
       const data=JSON.parse(cleaned);
       const rec=data.recipe||data;
       if(!rec||!rec.name)throw new Error("פורמט לא תקין – חסר שם מתכון");
@@ -127,7 +127,7 @@ export function RecipeBookModal({onClose,lang,pid,onAddToDay,onSaveQuickFood,ini
           </div>
           <textarea value={importText} onChange={e=>setImportText(e.target.value)}
             placeholder='{ "type": "nutrition_app_import", "recipe": { ... } }'
-            style={{width:"100%",minHeight:100,fontFamily:"monospace",fontSize:11,border:`1px solid ${C.border}`,borderRadius:10,padding:10,background:"rgba(0,0,0,.03)",resize:"vertical",direction:"ltr",textAlign:"left"}}/>
+            style={{width:"100%",minHeight:100,fontFamily:"monospace",fontSize:11,border:`1px solid ${C.border}`,borderRadius:10,padding:10,background:"rgba(0,0,0,.03)",resize:"vertical",direction:"ltr",textAlign:"left"}} autoCorrect="off" autoCapitalize="none" spellCheck={false}/>
           {importError&&<div style={{color:"#dc2626",fontSize:12,marginTop:4}}>{importError}</div>}
           <button onClick={doImport} disabled={!importText.trim()} style={{marginTop:8,width:"100%",background:"#059669",color:"#fff",border:"none",borderRadius:10,padding:"11px",fontSize:14,fontWeight:700,cursor:importText.trim()?"pointer":"default",opacity:importText.trim()?1:.5,fontFamily:"inherit"}}>
             📥 {isHe?"ייבא מתכון":"Import Recipe"}
