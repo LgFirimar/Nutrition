@@ -68,7 +68,8 @@ export function RecipeBookModal({onClose,lang,pid,onAddToDay,onSaveQuickFood,ini
   const toggleImport=()=>{setImportMode(v=>!v);setImportText('');setImportError('');setExportMode(false);setSelectedIds(new Set());};
   const doImport=()=>{
     try{
-      const cleaned=importText.trim().replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u00AD]/g,'');
+      let cleaned=importText.trim().replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u00AD]/g,'');
+      if(cleaned.startsWith('RB1:'))cleaned=decodeURIComponent(escape(atob(cleaned.slice(4))));
       const data=JSON.parse(cleaned);
       const rec=data.recipe||data;
       if(!rec||!rec.name)throw new Error("פורמט לא תקין – חסר שם מתכון");
