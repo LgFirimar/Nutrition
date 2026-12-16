@@ -68,10 +68,11 @@ export function RecipeBookModal({onClose,lang,pid,onAddToDay,onSaveQuickFood,ini
   const toggleImport=()=>{setImportMode(v=>!v);setImportText('');setImportError('');setExportMode(false);setSelectedIds(new Set());};
   const doImport=()=>{
     try{
-      const data=JSON.parse(importText.trim());
-      if(data.type!=="nutrition_app_import"||!data.recipe)throw new Error("פורמט לא תקין");
-      const r=data.recipe;if(!r.name)throw new Error("חסר שם מתכון");
-      const recipe={...r,id:`recipe_${Date.now()}`,savedAt:new Date().toISOString()};
+      const cleaned=importText.trim().replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u00AD]/g,'');
+      const data=JSON.parse(cleaned);
+      const rec=data.recipe||data;
+      if(!rec||!rec.name)throw new Error("פורמט לא תקין – חסר שם מתכון");
+      const recipe={...rec,id:`recipe_${Date.now()}`,savedAt:new Date().toISOString()};
       save([recipe,...recipes]);setImportMode(false);setImportText('');setImportError('');
     }catch(err){setImportError(err.message||"שגיאה בפענוח ה-JSON");}
   };
