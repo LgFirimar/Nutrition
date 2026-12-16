@@ -33,6 +33,9 @@ export function RecipeBookModal({onClose,lang,pid,onAddToDay,onSaveQuickFood,ini
   const [exportMode,setExportMode]=useState(false);
   const [selectedIds,setSelectedIds]=useState(new Set());
   const [copyFlash,setCopyFlash]=useState(false);
+  const [importMode,setImportMode]=useState(false);
+  const [importText,setImportText]=useState('');
+  const [importError,setImportError]=useState('');
 
   const save=r=>{setRecipes(r);saveRecipes(r,activePid);};
   const remove=id=>save(recipes.filter(r=>r.id!==id));
@@ -61,7 +64,17 @@ export function RecipeBookModal({onClose,lang,pid,onAddToDay,onSaveQuickFood,ini
   const share=recipe=>{const msg=formatRecipeShare(recipe,isHe);window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`,'_blank');};
   const email=recipe=>{const msg=formatRecipeShare(recipe,isHe);window.open(`mailto:?subject=${encodeURIComponent(recipe.name)}&body=${encodeURIComponent(msg)}`,'_blank');};
 
-  const toggleExportMode=()=>{setExportMode(v=>!v);setSelectedIds(new Set());};
+  const toggleExportMode=()=>{setExportMode(v=>!v);setSelectedIds(new Set());setImportMode(false);};
+  const toggleImport=()=>{setImportMode(v=>!v);setImportText('');setImportError('');setExportMode(false);setSelectedIds(new Set());};
+  const doImport=()=>{
+    try{
+      const data=JSON.parse(importText.trim());
+      if(data.type!=="nutrition_app_import"||!data.recipe)throw new Error("פורמט לא תקין");
+      const r=data.recipe;if(!r.name)throw new Error("חסר שם מתכון");
+      const recipe={...r,id:`recipe_${Date.now()}`,savedAt:new Date().toISOString()};
+      save([recipe,...recipes]);setImportMode(false);setImportText('');setImportError('');
+    }catch(err){setImportError(err.message||"שגיאה בפענוח ה-JSON");}
+  };
   const toggleSelect=id=>setSelectedIds(prev=>{const s=new Set(prev);s.has(id)?s.delete(id):s.add(id);return s;});
   const selectAll=()=>setSelectedIds(new Set(filtered.map(r=>r.id)));
   const exportSelected=()=>{
@@ -97,12 +110,27 @@ export function RecipeBookModal({onClose,lang,pid,onAddToDay,onSaveQuickFood,ini
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
           <div style={{fontSize:15,fontWeight:700}}>📖 {isHe?"ספר מתכונים":"My Recipes"}</div>
           <div style={{display:"flex",gap:6,alignItems:"center"}}>
+            <button onClick={toggleImport} title={isHe?"ייבא מארטיפקט":"Import from artifact"} style={{background:importMode?"#059669":"rgba(5,150,105,.1)",border:`1px solid ${importMode?"#059669":"rgba(5,150,105,.3)"}`,borderRadius:7,padding:"4px 9px",fontSize:11,fontWeight:600,color:importMode?"#fff":"#059669",cursor:"pointer",fontFamily:"inherit"}}>
+              {importMode?(isHe?"ביטול":"Cancel"):"📥 ייבא"}
+            </button>
             {recipes.length>0&&<button onClick={toggleExportMode} title={isHe?"ייצוא לארטיפקט":"Export to artifact"} style={{background:exportMode?"#3b82f6":"rgba(59,130,246,.1)",border:`1px solid ${exportMode?"#3b82f6":"rgba(59,130,246,.3)"}`,borderRadius:7,padding:"4px 9px",fontSize:11,fontWeight:600,color:exportMode?"#fff":"#3b82f6",cursor:"pointer",fontFamily:"inherit"}}>
               {exportMode?(isHe?"ביטול":"Cancel"):"📤 Claude"}
             </button>}
             <button onClick={onClose} style={{background:"none",border:"none",fontSize:22,cursor:"pointer",color:C.muted}}>×</button>
           </div>
         </div>
+        {importMode&&<div style={{marginBottom:12}}>
+          <div style={{fontSize:12,color:"#065f46",background:"rgba(5,150,105,.07)",border:"1px solid rgba(5,150,105,.2)",borderRadius:10,padding:"8px 12px",marginBottom:8}}>
+            {isHe?"העתק מתכון מארטיפקט ספר המתכונים (כפתור 📲 ייצא לאפ) והדבק כאן:":"Copy a recipe from the cookbook artifact (📲 export button) and paste here:"}
+          </div>
+          <textarea value={importText} onChange={e=>setImportText(e.target.value)}
+            placeholder='{ "type": "nutrition_app_import", "recipe": { ... } }'
+            style={{width:"100%",minHeight:100,fontFamily:"monospace",fontSize:11,border:`1px solid ${C.border}`,borderRadius:10,padding:10,background:"rgba(0,0,0,.03)",resize:"vertical",direction:"ltr",textAlign:"left"}}/>
+          {importError&&<div style={{color:"#dc2626",fontSize:12,marginTop:4}}>{importError}</div>}
+          <button onClick={doImport} disabled={!importText.trim()} style={{marginTop:8,width:"100%",background:"#059669",color:"#fff",border:"none",borderRadius:10,padding:"11px",fontSize:14,fontWeight:700,cursor:importText.trim()?"pointer":"default",opacity:importText.trim()?1:.5,fontFamily:"inherit"}}>
+            📥 {isHe?"ייבא מתכון":"Import Recipe"}
+          </button>
+        </div>}
         {exportMode&&<div style={{background:"rgba(59,130,246,.07)",border:"1px solid rgba(59,130,246,.2)",borderRadius:10,padding:"10px 12px",marginBottom:12,fontSize:12,color:"#1e40af",lineHeight:1.5}}>
           {isHe?"בחר מתכונים ולחץ 📋 העתק — לאחר מכן הדבק בצ׳אט עם Claude.":"Select recipes and tap 📋 Copy — then paste in Claude chat."}
           <button onClick={selectAll} style={{marginRight:8,background:"none",border:"none",color:"#3b82f6",cursor:"pointer",fontSize:12,fontWeight:700,textDecoration:"underline",fontFamily:"inherit"}}>{isHe?"בחר הכל":"Select all"}</button>
